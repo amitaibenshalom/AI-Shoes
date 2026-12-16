@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="he">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ede7ff">
+  <link rel="icon" href="/assets/jerusalem-science-musuem-logo.png">
+  <link rel="preload" href="/assets/unicorn-example-shoes.png" as="image">
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/main.js"></script>
+</head>
+<body>
+  <main class="kiosk">
+    <section class="stage" id="stage" data-state="welcome">
+      <div id="story" class="story"></div>
+
+      <div class="display">
+        <div class="display-grid" aria-hidden="true"></div>
+        <span class="spark spark-top" aria-hidden="true"></span>
+        <span class="spark spark-bottom" aria-hidden="true"></span>
+        <span class="spark spark-small" aria-hidden="true"></span>
+        <div id="visual" class="visual"></div>
+      </div>
+
+      <img class="museum-logo" src="/assets/jerusalem-science-musuem-logo.png" alt="">
+    </section>
+
+    <section class="gallery" id="gallery" aria-labelledby="gallery-title">
+      <div class="gallery-heading">
+        <span class="gallery-mark" aria-hidden="true"></span>
+        <h2 class="languages" id="gallery-title"></h2>
+      </div>
+      <div class="gallery-shelf" id="gallery-shelf"></div>
+    </section>
+  </main>
+</body>
+</html>

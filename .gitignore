@@ -1,0 +1,14 @@
+# Local gallery and kiosk browser profile
+/data/
+
+# Local dependencies and logs
+/node_modules/
+npm-debug.log*
+
+# Machine-local configuration
+.env*
+!.env.example
+/.agents/
+/.aws/
+/.codex/
+.DS_Store
