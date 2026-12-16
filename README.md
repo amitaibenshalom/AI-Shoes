@@ -4,34 +4,63 @@ A one-button museum exhibit for the Bloomfield Science Museum Jerusalem. Visitor
 
 The current mock runs entirely on the exhibit computer. It records real microphone audio, checks for audible input, simulates processing, and returns the supplied unicorn shoes. Audio stays in memory. Language recognition and image generation are future provider integrations.
 
-## Run on Linux Mint
+## Set up on Linux Mint
 
-1. Install Node.js 22 or newer with npm, and install a desktop copy of Google Chrome or Chromium. Check your installation with `node --version` and `npm --version`. [Node.js downloads](https://nodejs.org/en/download)
-2. Clone the GitHub repository onto the exhibit computer and open a terminal in the cloned folder. The app has no npm dependencies. Fonts and images are included in the repository.
-3. Connect the microphone and choose it as the default input in Mint’s sound settings. Use the input level meter to confirm that it picks up speech.
-4. From the project folder, run:
+Run these commands from a terminal on the exhibit computer while it has internet access. Once setup is complete, the mock works offline.
 
-   ```sh
-   npm start
-   ```
+### 1. Install Chromium and the command-line tools
 
-5. Open [http://127.0.0.1:4173](http://127.0.0.1:4173) on the same computer in Chrome or Chromium. Press **1**, allow microphone access, and start speaking when the recording indicator appears.
-
-A successful session records for 10 seconds by default, simulates processing for four seconds, and saves the result as a PNG. The app works offline once Node.js, the browser, and the project files are installed.
-
-## Fullscreen kiosk
-
-1. Connect the Arduino Pro Micro and set its button to send the **1** key. One key tap per press works, as does sending key-down on press and key-up on release.
-2. Run `npm run setup`. This opens a standard browser window using the dedicated kiosk profile. Press **1**, grant microphone access, and complete a test recording. Close the setup window and wait for the command to exit.
-3. Run `npm run kiosk` from a terminal in the Mint desktop session. It starts the local server and opens the exhibit fullscreen using the same browser profile. To stop it, return to that terminal and press **Ctrl+C**.
-
-The launcher looks for `google-chrome` on Linux. For Chromium, run the following before setup and kiosk launch, using the executable path from `command -v chromium`:
-
-```sh
-export AI_SHOES_BROWSER=/usr/bin/chromium
+```bash
+sudo apt update
+sudo apt install git curl ca-certificates chromium
 ```
 
-Use the same `PORT` and `AI_SHOES_DATA_DIR` for setup and kiosk launch so the browser can reuse its microphone permission. For unattended tests, set Mint’s power management to keep the display awake.
+### 2. Install Node.js and npm
+
+If `node --version` already shows version 22 or newer and `npm --version` works, continue to step 3. Otherwise, install Node.js 24 with nvm. [Node.js installation instructions](https://nodejs.org/en/download?lang=node%2Cphp)
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.7/install.sh | bash
+. "$HOME/.nvm/nvm.sh"
+nvm install 24
+nvm alias default 24
+node --version
+npm --version
+```
+
+### 3. Clone AI Shoes
+
+```bash
+git clone https://github.com/amitaibenshalom/AI-Shoes.git "$HOME/AI-Shoes"
+cd "$HOME/AI-Shoes"
+```
+
+If the repository is already on the computer, open a terminal in that checkout and continue there. The app has zero npm dependencies and ships with its fonts and images.
+
+### 4. Grant microphone access and test one recording
+
+Plug in the microphone. In Mint’s **Sound** settings, select it under **Input** and speak to check the input level meter. Then run:
+
+```bash
+AI_SHOES_BROWSER="$(command -v chromium)" npm run setup
+```
+
+This opens the exhibit at [http://127.0.0.1:4173](http://127.0.0.1:4173) in a normal Chromium window using the kiosk profile. Press **1**, choose **Allow** on the microphone prompt, and speak when the countdown starts. The mock records for 10 seconds, simulates processing for four seconds, then displays and saves the example shoes. Close the setup window and wait for the terminal prompt to return.
+
+### 5. Run fullscreen
+
+```bash
+cd "$HOME/AI-Shoes"
+AI_SHOES_BROWSER="$(command -v chromium)" npm run kiosk
+```
+
+The exhibit opens fullscreen using the same microphone permission. Press **1** on the keyboard or use the Arduino Pro Micro button configured to send **1**. A tap per press works, as does sending key-down on press and key-up on release. To stop the kiosk, switch back to the launching terminal and press **Ctrl+C**. Later launches start at step 5.
+
+The commands above select Chromium explicitly. With Google Chrome installed as `google-chrome`, you can run `npm run setup` and `npm run kiosk` directly. Keep the browser choice, `PORT`, and `AI_SHOES_DATA_DIR` consistent between setup and kiosk launches. Set Mint’s power management to keep the display awake during unattended tests.
+
+### Run in a regular browser window
+
+With the kiosk stopped, run `npm start` from the project folder. Open [http://127.0.0.1:4173](http://127.0.0.1:4173) in your browser, press **1**, and grant microphone access for that browser profile if prompted. Press **Ctrl+C** in the terminal to stop the server.
 
 ## Test the mock
 
