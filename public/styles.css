@@ -117,6 +117,11 @@ img { display: block; }
 .headline > :is([lang='he'], [lang='en']) { letter-spacing: -0.048em; }
 .headline > [lang='ar'] { font-size: 0.81em; line-height: 1.24; }
 
+[data-state='inappropriate'] .headline {
+  font-size: 3rem;
+  text-wrap: balance;
+}
+
 [data-state='welcome'] .headline {
   font-size: 5.05rem;
   gap: 0.08em;
@@ -193,12 +198,6 @@ img { display: block; }
 @keyframes button-press {
   0%, 75%, 91%, 100% { transform: rotate(-13deg) translateY(0); }
   83% { transform: rotate(-13deg) translateY(0.29rem); }
-}
-
-.privacy {
-  font-size: 0.96rem;
-  color: var(--muted-ink);
-  margin-top: -1rem;
 }
 
 .display {
@@ -563,6 +562,24 @@ img { display: block; }
   inset: 36% 20%;
   background: radial-gradient(circle closest-side, currentColor 67%, transparent 75%) 0 0 / 33.33% 100%;
 }
+
+.notice-symbol-inappropriate {
+  width: 36%;
+  height: 36%;
+  background: currentColor;
+  transform: translateY(12%) rotate(-45deg);
+}
+
+.notice-symbol-inappropriate::before, .notice-symbol-inappropriate::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: currentColor;
+  border-radius: 50%;
+}
+
+.notice-symbol-inappropriate::before { top: -50%; bottom: 50%; }
+.notice-symbol-inappropriate::after { left: 50%; right: -50%; }
 
 .notice-symbol-error {
   width: 14%;

@@ -117,7 +117,7 @@ export async function recordAudio({ durationMs, microphoneTimeoutMs, signal, onS
       }
 
       const onAbort = () => fail(signal.reason);
-      const onDisconnect = () => fail(new Error('Microphone disconnected'));
+      const onDisconnect = () => fail(new DOMException('Microphone disconnected', 'NotReadableError'));
 
       function tick(now) {
         const remaining = Math.max(0, durationMs - (now - startedAt));

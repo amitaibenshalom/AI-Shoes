@@ -6,18 +6,20 @@ import { createView } from './view.js';
 const allowed = {
   welcome: ['recording'],
   recording: ['processing', 'error', 'welcome'],
-  processing: ['result', 'invalid', 'error', 'welcome'],
+  processing: ['result', 'invalid', 'inappropriate', 'error', 'welcome'],
   result: ['recording', 'welcome'],
   invalid: ['recording', 'welcome'],
+  inappropriate: ['recording', 'welcome'],
   error: ['welcome'],
 };
 const returnDelay = {
   result: config.RESULT_TIMEOUT_SECONDS,
   invalid: config.INVALID_TIMEOUT_SECONDS,
+  inappropriate: config.INVALID_TIMEOUT_SECONDS,
   error: config.ERROR_TIMEOUT_SECONDS,
 };
 
-const view = createView(config.MOCK_MODE);
+const view = createView();
 let state = 'welcome';
 let currentSession;
 let resetTimer;
@@ -53,22 +55,38 @@ function transition(next, image) {
   if (state === 'welcome') void refreshGallery();
 }
 
-function cancelSession() {
+function cancelSession(error) {
   if (!currentSession) return;
   clearTimeout(currentSession.timer);
   const session = currentSession;
   currentSession = null;
   session.controller.abort();
+  if (!session.submitted) {
+    // A failed capture has no audio body. Send its outcome through the same session request.
+    void fetch('/api/creations', {
+      method: 'POST',
+      headers: {
+        'X-Session-Started-At': String(session.startedAt),
+        'X-Recording-Error': error?.name || 'AbortError',
+      },
+      keepalive: true,
+    }).catch(() => console.warn('[AI Shoes] Could not report recording failure'));
+  }
 }
 
-async function requestShoes({ audio, voiceActivity }, signal) {
+async function requestShoes({ audio, voiceActivity }, session) {
   const endpoint = new URL('/api/creations', location.origin);
   if (mockOutcome) endpoint.searchParams.set('outcome', mockOutcome);
+  session.submitted = true;
   const response = await fetch(endpoint, {
     method: 'POST',
-    headers: { 'Content-Type': audio.type, 'X-Voice-Activity': voiceActivity },
+    headers: {
+      'Content-Type': audio.type,
+      'X-Voice-Activity': voiceActivity,
+      'X-Session-Started-At': String(session.startedAt),
+    },
     body: audio,
-    signal,
+    signal: session.controller.signal,
   });
   if (!response.ok) throw new Error(`Generation response ${response.status}`);
   return response.json();
@@ -90,7 +108,7 @@ async function loadResultImage(url, signal) {
 
 async function startSession() {
   if (!allowed[state].includes('recording')) return;
-  const session = { controller: new AbortController() };
+  const session = { startedAt: Date.now(), controller: new AbortController() };
   currentSession = session;
   const { signal } = session.controller;
   const active = () => currentSession === session && !signal.aborted;
@@ -98,7 +116,7 @@ async function startSession() {
   function recover(error) {
     if (!active()) return;
     console.warn('[AI Shoes] Visitor session failed', error.name, error.message);
-    cancelSession();
+    cancelSession(error);
     transition('error');
   }
 
@@ -120,10 +138,10 @@ async function startSession() {
     });
 
     if (!active()) return;
-    const result = await requestShoes(recording, signal);
+    const result = await requestShoes(recording, session);
     if (!active()) return;
-    if (result.kind === 'invalid') {
-      transition('invalid');
+    if (result.kind === 'invalid' || result.kind === 'inappropriate') {
+      transition(result.kind);
       return;
     }
     if (result.kind !== 'success') throw new Error('Unexpected generation response');

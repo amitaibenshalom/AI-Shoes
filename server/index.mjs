@@ -4,7 +4,9 @@ import { resolve, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { browserConfig, readConfig } from '../config.mjs';
 import { createMockServices, generateShoes, MOCK_OUTCOMES } from './ai.mjs';
-import { openGallery } from './gallery.mjs';
+import { openGallery, saveRejectedImage } from './gallery.mjs';
+import { createOpenAIServices } from './openai.mjs';
+import { createLogger } from './log.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const host = '127.0.0.1';
@@ -15,7 +17,16 @@ const types = {
   '.css': 'text/css; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
   '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
   '.woff': 'font/woff',
+};
+const recordingErrors = {
+  NotAllowedError: 'Microphone permission denied.',
+  NotFoundError: 'No microphone found.',
+  NotReadableError: 'Microphone unavailable or disconnected.',
+  TimeoutError: 'Recording timed out.',
+  AbortError: 'Recording cancelled.',
 };
 const headers = {
   'Content-Security-Policy': "default-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
@@ -103,33 +114,36 @@ function receiveAudio(request, signal) {
 }
 
 export async function startServer({ development = false, settings = readConfig() } = {}) {
-  // Wire production providers here once all three adapters and output approval are ready.
-  if (!settings.MOCK_MODE) throw new Error('Production AI providers have not been configured.');
+  const services = settings.MOCK_MODE
+    ? createMockServices({
+      examplePath: resolve(root, 'assets/unicorn-example-shoes.png'),
+      delayMs: settings.MOCK_GENERATION_DELAY_SECONDS * 1000,
+    })
+    : createOpenAIServices(settings);
+  const mockControls = development && settings.MOCK_MODE;
 
   const dataDirectory = resolve(process.env.AI_SHOES_DATA_DIR || resolve(root, 'data'));
+  const log = createLogger(resolve(process.env.AI_SHOES_DATA_DIR || root, 'logs'));
   const gallery = await openGallery(resolve(dataDirectory, 'gallery'), settings.MAX_GALLERY_IMAGES);
-  const examplePath = resolve(root, 'assets/unicorn-example-shoes.png');
-  const services = createMockServices({
-    examplePath,
-    delayMs: settings.MOCK_GENERATION_DELAY_SECONDS * 1000,
-  });
+  const rejectedDirectory = resolve(dataDirectory, 'rejected-images');
   const authority = `${host}:${settings.PORT}`;
   const origin = `http://${authority}`;
-  const runtime = `export const config = Object.freeze(${JSON.stringify(browserConfig(settings, development))});`;
+  const runtime = `export const config = Object.freeze(${JSON.stringify(browserConfig(settings, mockControls))});`;
 
   async function create(request, response, url) {
     if (request.headers.origin !== origin) return send(response, 403, { error: 'origin' });
-    if (!audioType.test(request.headers['content-type'] || '')) {
-      return send(response, 415, { error: 'audio_type' });
-    }
-    if (Number(request.headers['content-length']) > maxAudioBytes) {
-      return send(response, 413, { error: 'audio_size' });
-    }
-
     const scenario = url.searchParams.get('outcome') || 'auto';
-    if (!MOCK_OUTCOMES.has(scenario) || (!development && scenario !== 'auto')) {
+    if (!MOCK_OUTCOMES.has(scenario) || (!mockControls && scenario !== 'auto')) {
       return send(response, 400, { error: 'outcome' });
     }
+
+    const now = Date.now();
+    const pressed = Number(request.headers['x-session-started-at']);
+    const maxAge = (settings.MICROPHONE_TIMEOUT_SECONDS + settings.RECORDING_DURATION_SECONDS +
+      settings.GENERATION_TIMEOUT_SECONDS) * 1000;
+    const startedAt = Number.isSafeInteger(pressed) && pressed <= now && now - pressed <= maxAge
+      ? pressed : now;
+    log(`Session started${settings.MOCK_MODE ? ' (offline mock)' : ''}.`, startedAt, { separator: true });
 
     const disconnect = new AbortController();
     const onClose = () => disconnect.abort();
@@ -141,27 +155,60 @@ export async function startServer({ development = false, settings = readConfig()
     const signal = AbortSignal.any([disconnect.signal, deadline.signal]);
 
     try {
+      const recordingError = request.headers['x-recording-error'];
+      if (recordingError) {
+        const message = Object.hasOwn(recordingErrors, recordingError)
+          ? recordingErrors[recordingError] : 'Could not record audio.';
+        log(`Error: ${message}`);
+        return send(response, 204, '');
+      }
+      if (!audioType.test(request.headers['content-type'] || '')) {
+        log('Error: Unsupported audio format.');
+        return send(response, 415, { error: 'audio_type' });
+      }
+      if (Number(request.headers['content-length']) > maxAudioBytes) {
+        log('Error: Recording exceeded the size limit.');
+        return send(response, 413, { error: 'audio_size' });
+      }
       const audio = await receiveAudio(request, signal);
       const voiceActivity = request.headers['x-voice-activity'];
-      const result = await generateShoes(services, { audio, voiceActivity, scenario }, signal);
-      if (result.kind === 'invalid') return send(response, 200, result);
+      const result = await generateShoes(services, { audio, voiceActivity, scenario }, signal, log);
+      if (result.kind === 'rejected') {
+        const name = await saveRejectedImage(rejectedDirectory, result.bytes, signal, startedAt);
+        log(`Saved rejected image as rejected-images/${name}.`);
+        return send(response, 200, { kind: 'invalid' });
+      }
+      if (result.kind !== 'approved') return send(response, 200, result);
 
-      const entry = await gallery.save(result.bytes, signal);
+      const entry = await gallery.save(result.bytes, signal, startedAt);
+      log(`Saved image as ${entry.url.slice('/gallery/'.length)}.`);
       if (!disconnect.signal.aborted) {
         console.info('[AI Shoes] Gallery image saved', entry.id);
         send(response, 201, { kind: 'success', entry });
       }
     } catch (error) {
-      if (disconnect.signal.aborted) return;
+      if (disconnect.signal.aborted) {
+        log('Error: The browser disconnected or cancelled the session.');
+        return;
+      }
       if (deadline.signal.aborted) {
+        log('Error: Generation timed out.');
         console.warn('[AI Shoes] Generation timed out');
         return send(response, 504, { error: 'generation_timeout' });
       }
-      if (error.code === 'BODY_TOO_LARGE') return send(response, 413, { error: 'audio_size' });
+      if (error.code === 'BODY_TOO_LARGE') {
+        log('Error: Recording exceeded the size limit.');
+        return send(response, 413, { error: 'audio_size' });
+      }
+      const detail = error.logMessage || (error.code === 'MOCK_FAILURE'
+        ? 'Simulated AI service failure' : error.code || error.name);
+      log(`Error: ${detail}.`);
       throw error;
     } finally {
       clearTimeout(timer);
+      deadline.abort();
       response.off('close', onClose);
+      await log('Session ended.');
     }
   }
 
@@ -214,13 +261,14 @@ export async function startServer({ development = false, settings = readConfig()
       listening();
     });
   });
-  console.info(`[AI Shoes] ${development ? 'Development' : 'Exhibit'} running at ${origin}`);
+  console.info(`[AI Shoes] ${settings.MOCK_MODE ? 'Offline mock' : 'OpenAI'} running at ${origin}`);
   return { url: origin, server, dataDirectory };
 }
 
 if (process.argv[1] &&
     resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  startServer({ development: process.argv.includes('--development') }).catch(error => {
+  const development = process.argv.includes('--development');
+  startServer({ development }).catch(error => {
     console.error('[AI Shoes]', error.message);
     process.exitCode = 1;
   });

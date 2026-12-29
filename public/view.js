@@ -113,7 +113,7 @@ function noticeVisual(state) {
   ]);
 }
 
-export function createView(mockMode) {
+export function createView() {
   const stage = document.querySelector('#stage');
   const story = document.querySelector('#story');
   const visual = document.querySelector('#visual');
@@ -185,7 +185,7 @@ export function createView(mockMode) {
     recorder = recordStatus = null;
     lastSecond = undefined;
     const headline = { welcome: 'title', recording: 'describe', processing: 'processing',
-      result: 'result', invalid: 'invalid', error: 'error' }[state];
+      result: 'result', invalid: 'invalid', inappropriate: 'inappropriate', error: 'error' }[state];
     const storyNodes = [];
     let artwork;
 
@@ -202,7 +202,6 @@ export function createView(mockMode) {
 
     if (state === 'welcome') {
       storyNodes.push(buttonCue('welcome'));
-      if (!mockMode) storyNodes.push(words('p', 'privacy', 'privacy'));
       const exampleImage = example.cloneNode();
       artwork = element('figure', 'picture-frame', [
         element('div', 'picture-well', picture(exampleImage, 'example', 'shoe-photo')),
@@ -220,7 +219,7 @@ export function createView(mockMode) {
       artwork = element('figure', 'picture-frame result-frame', [
         element('div', 'picture-well', picture(result.image, 'result', 'shoe-photo')),
       ]);
-    } else if (state === 'invalid') {
+    } else if (state === 'invalid' || state === 'inappropriate') {
       storyNodes.push(buttonCue('retry'));
       artwork = noticeVisual(state);
     } else {

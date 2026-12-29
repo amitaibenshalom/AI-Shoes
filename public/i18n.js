@@ -35,13 +35,13 @@ export const messages = {
   result: ['הנעליים שלכם מוכנות!', 'أحذيتكم جاهزة!', 'Your shoes are ready!'],
   again: ['לחצו על הכפתור ליצירת עוד זוג.', 'اضغطوا على الزر لتصميم زوج آخر.', 'Press the button for another pair.'],
   invalid: ['לא שמענו תיאור של נעליים', 'لم نسمع وصفًا للأحذية', 'We didn’t hear a shoe description'],
+  inappropriate: [
+    'נסו רעיון שמתאים לכולם!',
+    'جرّبوا فكرة تناسب الجميع!',
+    'Try an idea for all ages!',
+  ],
   retry: ['לחצו על הכפתור ונסו שוב.', 'اضغطوا على الزر وحاولوا مجددًا.', 'Press the button to try again.'],
   error: ['משהו השתבש', 'حدث خطأ', 'Something went wrong'],
   recover: ['נסו שוב בעוד רגע.', 'حاولوا مجددًا بعد لحظات.', 'Try again in a moment.'],
-  privacy: [
-    'התיאור שלכם עשוי להישלח לשירות בינה מלאכותית.',
-    'قد يُرسل وصفكم إلى خدمة ذكاء اصطناعي.',
-    'Your description may be sent to an AI service.',
-  ],
   museum: ['מוזיאון המדע ע״ש בלומפילד ירושלים', 'متحف العلوم على إسم بلومفيلد القدس', 'Bloomfield Science Museum Jerusalem'],
 };

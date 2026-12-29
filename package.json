@@ -8,6 +8,7 @@
     "start": "node server/index.mjs",
     "dev": "node server/index.mjs --development",
     "kiosk": "node scripts/browser.mjs --kiosk",
-    "setup": "node scripts/browser.mjs"
+    "setup": "node scripts/browser.mjs",
+    "test": "node --test"
   }
 }

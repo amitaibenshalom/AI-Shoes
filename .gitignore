@@ -1,5 +1,6 @@
 # Local gallery and kiosk browser profile
 /data/
+/logs/
 
 # Local dependencies and logs
 /node_modules/

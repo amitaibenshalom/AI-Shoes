@@ -20,7 +20,9 @@ try {
     ...(process.argv.includes('--kiosk') ? ['--kiosk'] : []),
     exhibit.url,
   ];
-  const browser = spawn(executable, args, { stdio: 'ignore' });
+  const browserEnv = { ...process.env };
+  delete browserEnv.OPENAI_API_KEY;
+  const browser = spawn(executable, args, { stdio: 'ignore', env: browserEnv });
   for (const signal of ['SIGINT', 'SIGTERM']) {
     process.once(signal, () => {
       browser.kill();
