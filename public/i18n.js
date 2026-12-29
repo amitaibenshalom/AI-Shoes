@@ -40,6 +40,11 @@ export const messages = {
     'جرّبوا فكرة تناسب الجميع!',
     'Try an idea for all ages!',
   ],
+  incomplete: [
+    'לא הצלחנו לסיים את עיצוב הנעליים.',
+    'لم نتمكّن من إكمال تصميم أحذيتكم.',
+    'We couldn’t finish your shoes.',
+  ],
   retry: ['לחצו על הכפתור ונסו שוב.', 'اضغطوا على الزر وحاولوا مجددًا.', 'Press the button to try again.'],
   error: ['משהו השתבש', 'حدث خطأ', 'Something went wrong'],
   recover: ['נסו שוב בעוד רגע.', 'حاولوا مجددًا بعد لحظات.', 'Try again in a moment.'],

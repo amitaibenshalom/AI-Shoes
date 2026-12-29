@@ -6,16 +6,18 @@ import { createView } from './view.js';
 const allowed = {
   welcome: ['recording'],
   recording: ['processing', 'error', 'welcome'],
-  processing: ['result', 'invalid', 'inappropriate', 'error', 'welcome'],
+  processing: ['result', 'invalid', 'inappropriate', 'incomplete', 'error', 'welcome'],
   result: ['recording', 'welcome'],
   invalid: ['recording', 'welcome'],
   inappropriate: ['recording', 'welcome'],
+  incomplete: ['recording', 'welcome'],
   error: ['welcome'],
 };
 const returnDelay = {
   result: config.RESULT_TIMEOUT_SECONDS,
   invalid: config.INVALID_TIMEOUT_SECONDS,
   inappropriate: config.INVALID_TIMEOUT_SECONDS,
+  incomplete: config.INVALID_TIMEOUT_SECONDS,
   error: config.ERROR_TIMEOUT_SECONDS,
 };
 
@@ -140,7 +142,7 @@ async function startSession() {
     if (!active()) return;
     const result = await requestShoes(recording, session);
     if (!active()) return;
-    if (result.kind === 'invalid' || result.kind === 'inappropriate') {
+    if (['invalid', 'inappropriate', 'incomplete'].includes(result.kind)) {
       transition(result.kind);
       return;
     }

@@ -176,7 +176,7 @@ export async function startServer({ development = false, settings = readConfig()
       if (result.kind === 'rejected') {
         const name = await saveRejectedImage(rejectedDirectory, result.bytes, signal, startedAt);
         log(`Saved rejected image as rejected-images/${name}.`);
-        return send(response, 200, { kind: 'invalid' });
+        return send(response, 200, { kind: result.retry });
       }
       if (result.kind !== 'approved') return send(response, 200, result);
 

@@ -117,7 +117,7 @@ img { display: block; }
 .headline > :is([lang='he'], [lang='en']) { letter-spacing: -0.048em; }
 .headline > [lang='ar'] { font-size: 0.81em; line-height: 1.24; }
 
-[data-state='inappropriate'] .headline {
+:is([data-state='inappropriate'], [data-state='incomplete']) .headline {
   font-size: 3rem;
   text-wrap: balance;
 }
@@ -530,6 +530,8 @@ img { display: block; }
   background: var(--white);
   transform: rotate(-9deg);
 }
+
+.notice-tile .shoe-drawing { width: 80%; }
 
 .notice-symbol {
   position: relative;

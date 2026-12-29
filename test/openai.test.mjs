@@ -36,8 +36,11 @@ function run(t, options = {}) {
     }
     assert.equal(endpoint, 'responses');
     const review = body.text.format.name === 'shoe_review';
-    const output = review ? { approved: options.approved ?? true } : { verdict: options.verdict ?? 'accepted', description };
-    const content = options.refuse ? { type: 'refusal' } : { type: 'output_text', text: JSON.stringify(output) };
+    const output = review
+      ? { verdict: options.reviewVerdict ?? 'approved', reason: options.reason ?? '' }
+      : { verdict: options.verdict ?? 'accepted', description };
+    const content = options.refuse || (review && options.refuseReview)
+      ? { type: 'refusal' } : { type: 'output_text', text: JSON.stringify(output) };
     return response({ status: 'completed', output: [{ type: 'message', content: [content] }] });
   });
 
@@ -72,6 +75,7 @@ test('the pipeline transcribes, validates, generates, and approves the image', a
   assert.equal(validation.input[0].content[0].text, textCheck.input);
   assert.equal(validation.store, false);
   assert.equal(review.store, false);
+  assert.deepEqual(review.text.format.schema.required, ['verdict', 'reason']);
   assert.equal(image.model, settings.IMAGE_MODEL);
   assert.equal(image.model, 'gpt-image-2.5-flare');
   assert.ok(!('complexity' in image));
@@ -115,12 +119,30 @@ test('inappropriate descriptions use the family-friendly retry screen without ge
   }
 });
 
-test('blocked, flagged, or unapproved images never reach the gallery', async t => {
-  for (const options of [{ blockImage: true }, { flagImage: true }, { approved: false }]) {
-    const { result } = run(t, options);
-    const expected = options.blockImage ? { kind: 'invalid' } : { kind: 'rejected', bytes: example };
-    assert.deepEqual(await result, expected);
+test('provider blocks use the family-friendly retry without a file or further API calls', async t => {
+  const { result, calls } = run(t, { blockImage: true });
+  assert.deepEqual(await result, { kind: 'inappropriate' });
+  assert.deepEqual(calls.map(call => call.endpoint), ['audio/transcriptions', 'moderations', 'responses', 'images/generations']);
+});
+
+test('malformed images and unknown review verdicts fail closed', async t => {
+  await assert.rejects(run(t, { image: 'bad' }).result, { code: 'OPENAI_INVALID_IMAGE' });
+  t.mock.restoreAll();
+  await assert.rejects(run(t, { reviewVerdict: 'unknown' }).result, { code: 'OPENAI_INVALID_OUTPUT' });
+});
+
+test('review rejections select the retry screen and log their reason in the existing call', async t => {
+  for (const [options, retry, reason] of [
+    [{ reviewVerdict: 'incomplete', reason: '  Only one shoe is visible.  ' }, 'incomplete', 'Visual review: Only one shoe is visible.'],
+    [{ reviewVerdict: 'inappropriate', reason: '  ' }, 'inappropriate', 'Visual review: No explanation provided.'],
+    [{ refuseReview: true }, 'incomplete', 'The visual reviewer declined to give a verdict.'],
+    [{ flagImage: true, reviewVerdict: 'incomplete' }, 'inappropriate', 'Image was flagged by moderation.'],
+  ]) {
+    const { result, messages, calls } = run(t, options);
+    assert.deepEqual(await result, { kind: 'rejected', retry, bytes: example });
+    assert.equal(messages.at(-1), `Image rejected: ${reason}`);
+    assert.equal(calls.length, 6);
+    assert.equal(calls.filter(call => call.body.text?.format?.name === 'shoe_review').length, 1);
     t.mock.restoreAll();
   }
-  await assert.rejects(run(t, { image: 'bad' }).result, { code: 'OPENAI_INVALID_IMAGE' });
 });

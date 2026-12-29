@@ -63,9 +63,13 @@ function recordingVisual() {
   return { number, dial, wave, node: element('div', 'recording-visual', [dial, wave]) };
 }
 
-function drawShoe(canvas) {
+function shoeDrawing() {
+  const canvas = element('canvas', 'shoe-drawing');
+  canvas.width = 600;
+  canvas.height = 420;
+  canvas.setAttribute('aria-hidden', 'true');
   const context = canvas.getContext('2d');
-  if (!context) return;
+  if (!context) return canvas;
 
   context.scale(2, 2);
   context.lineJoin = 'round';
@@ -86,26 +90,21 @@ function drawShoe(canvas) {
     }
     context.stroke(path);
   }
+  return canvas;
 }
 
 function processingVisual() {
-  const canvas = element('canvas', 'shoe-drawing');
-  canvas.width = 600;
-  canvas.height = 420;
-  canvas.setAttribute('aria-hidden', 'true');
-  drawShoe(canvas);
-
   return element('div', 'processing-visual', [
     decoration('orbit orbit-outer'),
     decoration('orbit orbit-inner'),
-    element('div', 'shoe-blueprint', [canvas, decoration('scan-line')]),
+    element('div', 'shoe-blueprint', [shoeDrawing(), decoration('scan-line')]),
     decoration('spark drawing-spark'),
     decoration('spark drawing-spark-secondary'),
   ]);
 }
 
 function noticeVisual(state) {
-  const symbol = decoration(`notice-symbol notice-symbol-${state}`);
+  const symbol = state === 'incomplete' ? shoeDrawing() : decoration(`notice-symbol notice-symbol-${state}`);
   return element('div', 'notice-visual', [
     decoration('orbit orbit-outer'),
     decoration('orbit orbit-inner'),
@@ -185,7 +184,7 @@ export function createView() {
     recorder = recordStatus = null;
     lastSecond = undefined;
     const headline = { welcome: 'title', recording: 'describe', processing: 'processing',
-      result: 'result', invalid: 'invalid', inappropriate: 'inappropriate', error: 'error' }[state];
+      result: 'result', invalid: 'invalid', inappropriate: 'inappropriate', incomplete: 'incomplete', error: 'error' }[state];
     const storyNodes = [];
     let artwork;
 
@@ -219,7 +218,7 @@ export function createView() {
       artwork = element('figure', 'picture-frame result-frame', [
         element('div', 'picture-well', picture(result.image, 'result', 'shoe-photo')),
       ]);
-    } else if (state === 'invalid' || state === 'inappropriate') {
+    } else if (['invalid', 'inappropriate', 'incomplete'].includes(state)) {
       storyNodes.push(buttonCue('retry'));
       artwork = noticeVisual(state);
     } else {

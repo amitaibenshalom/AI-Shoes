@@ -92,6 +92,7 @@ Open one of these URLs on the exhibit computer and press **1**. Each scenario us
 | Force a successful result | [http://127.0.0.1:4173/?outcome=success](http://127.0.0.1:4173/?outcome=success) |
 | Force the retry screen | [http://127.0.0.1:4173/?outcome=invalid](http://127.0.0.1:4173/?outcome=invalid) |
 | Force the family-friendly retry screen | [http://127.0.0.1:4173/?outcome=inappropriate](http://127.0.0.1:4173/?outcome=inappropriate) |
+| Force the incomplete-image retry screen | [http://127.0.0.1:4173/?outcome=incomplete](http://127.0.0.1:4173/?outcome=incomplete) |
 | Force the error screen | [http://127.0.0.1:4173/?outcome=error](http://127.0.0.1:4173/?outcome=error) |
 
 On the installed hardware, test a normal press, a held press, and a press while the app is processing. Confirm the app records only one session, returns to the welcome screen after its timeout, and keeps gallery images after a restart. Check the terminal and browser console for troubleshooting details.
@@ -102,11 +103,13 @@ Run `npm test` for automated checks of OpenAI requests, key isolation, content a
 
 Defaults live in [config.mjs](config.mjs). Override them in `.env` or with shell environment variables before starting the app.
 
+Edit `DISPLAY_POLICY` at the top of [config.mjs](config.mjs) to adjust the all-ages rules shared by description validation and visual review. Both checks require a specific safety concern in context. Edit `SYSTEM_PROMPTS` for the instructions at each stage, including image generation. Restart the server to apply prompt changes.
+
 | Setting | Default | Behavior |
 | --- | --- | --- |
 | `RECORDING_DURATION_SECONDS` | 10 | Time from the start of audio capture to automatic stop |
 | `RESULT_TIMEOUT_SECONDS` | 30 | Time a result stays on screen |
-| `INVALID_TIMEOUT_SECONDS` | 6 | Time either retry message stays on screen |
+| `INVALID_TIMEOUT_SECONDS` | 6 | Time a retry message stays on screen |
 | `ERROR_TIMEOUT_SECONDS` | 5 | Time the unexpected error message stays on screen |
 | `MICROPHONE_TIMEOUT_SECONDS` | 12 | Time allowed for the microphone to open |
 | `GENERATION_TIMEOUT_SECONDS` | 60 | Time allowed after audio capture ends |
@@ -132,7 +135,7 @@ The server listens on `127.0.0.1`. By default, it saves gallery JPEGs and PNGs i
 
 Each new image uses the exhibit computer’s local time when the visitor pressed the button. For example, a session that starts at 14:32:05 saves `2026-12-29-14-32-05.jpeg` in OpenAI mode or `2026-12-29-14-32-05.png` in mock mode. A second creation in the same second gets a `-2` suffix to prevent overwriting. The gallery also reads the older timestamp-and-ID filenames.
 
-If moderation or visual review rejects a generated image, the server saves it in `data/rejected-images/` and records the filename in the session log. With `AI_SHOES_DATA_DIR` set, the archive lives in that directory’s `rejected-images/` folder. The archive is private to the server account, outside the web server’s public routes, and exempt from gallery retention. When a description fails validation or the provider blocks generation, there is no image to archive.
+If moderation or visual review rejects a generated image, the server saves it in `data/rejected-images/` and records the filename in the session log. The visual reviewer gives a short reason in the same API call as its verdict. The log distinguishes a rejection from a refusal to give a verdict. With `AI_SHOES_DATA_DIR` set, the archive lives in that directory’s `rejected-images/` folder. The archive is private to the server account, outside the web server’s public routes, and exempt from gallery retention. When a description fails validation or the provider blocks generation, there is no image to archive.
 
 The active log is `logs/log.txt` in the project folder. With `AI_SHOES_DATA_DIR` set, it lives in that directory’s `logs/` folder. Each file holds up to 10 MiB. At rotation, the previous file becomes `log_1.txt`, the oldest becomes `log_9.txt`, and the next rotation replaces it. New logs are readable only by the account running the server.
 
@@ -144,7 +147,7 @@ To follow the log during a test, run `tail -F logs/log.txt` from the project fol
 
 The local server sends audible recordings to OpenAI with Hebrew, Arabic, and English language hints. The validation model treats speech as untrusted input, checks for a meaningful shoe idea, and extracts a short visual description. Text moderation runs in parallel. A rejected idea returns the visitor to the retry screen. [Speech recognition](https://developers.openai.com/api/docs/guides/speech-to-text) · [Structured outputs](https://developers.openai.com/api/docs/guides/structured-outputs)
 
-The image model produces one low-quality JPEG for speed. The server checks the returned image with both moderation and a visual review. Approved images receive a gallery URL. For rejected images the browser receives only the retry status. [Image generation](https://developers.openai.com/api/reference/resources/images/methods/generate) · [Moderation](https://developers.openai.com/api/docs/guides/moderation)
+The image model produces one low-quality JPEG for speed. The server checks the returned image with both moderation and a visual review. Approved images receive a gallery URL. A provider content block or a safety rejection shows the heart screen with “Try an idea for all ages!” An incomplete pair or a reviewer refusal shows “We couldn’t finish your shoes.” Both screens allow an immediate retry. The rejection reason stays in the session log. [Image generation](https://developers.openai.com/api/reference/resources/images/methods/generate) · [Moderation](https://developers.openai.com/api/docs/guides/moderation)
 
 For unexpected errors, check the terminal for the failed endpoint and HTTP status. A 401 indicates an authentication issue. A 403 or model access error calls for checking the API project's model permissions and organization verification. A 429 calls for checking usage limits and billing. The kiosk returns to welcome automatically. [Image model access](https://developers.openai.com/api/docs/guides/image-generation)
 
